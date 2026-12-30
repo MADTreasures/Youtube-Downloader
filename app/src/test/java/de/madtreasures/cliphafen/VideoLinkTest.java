@@ -1,27 +1,28 @@
 package de.madtreasures.cliphafen;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
+
+import java.util.List;
 
 public final class VideoLinkTest {
     private static final String ID = "abc_DEf-123";
     private static final String URL = "https://www.youtube.com/watch?v=" + ID;
 
     @Test public void stripsTrackingAndPlaylists() {
-        assertEquals(URL, VideoLink.fromText(URL + "&list=ABC&index=3"));
-        assertEquals(URL, VideoLink.fromText("http://m.youtube.com/watch?t=0&v=" + ID + "#t=2"));
-        assertEquals(URL, VideoLink.fromText("youtube.com/watch?v=" + ID));
+        assertEquals(List.of(URL), VideoLink.parse(URL + "&list=ABC&index=3"));
+        assertEquals(List.of(URL), VideoLink.parse("http://m.youtube.com/watch?t=0&v=" + ID + "#t=2"));
+        assertEquals(List.of(URL), VideoLink.parse("youtube.com/watch?v=" + ID));
     }
 
     @Test public void parsesSharesAndShorts() {
-        assertEquals(URL, VideoLink.fromText("Titel\nhttps://youtu.be/" + ID + "?si=sample"));
-        assertEquals(URL, VideoLink.fromText("https://youtube.com/shorts/" + ID));
-        assertEquals(URL, VideoLink.fromText("https://www.youtube-nocookie.com/embed/" + ID));
-        assertEquals(URL, VideoLink.fromText("https://www.youtube.com/live/" + ID + "?t=15"));
+        assertEquals(List.of(URL), VideoLink.parse("Titel\nhttps://youtu.be/" + ID + "?si=sample"));
+        assertEquals(List.of(URL), VideoLink.parse("https://youtube.com/shorts/" + ID));
+        assertEquals(List.of(URL), VideoLink.parse("https://www.youtube-nocookie.com/embed/" + ID));
+        assertEquals(List.of(URL), VideoLink.parse("https://www.youtube.com/live/" + ID + "?t=15"));
     }
 
     @Test public void rejectsNonVideoOrMalformedLinks() {
@@ -30,8 +31,18 @@ public final class VideoLinkTest {
                 "https://example.org/" + URL, "https://notyoutube.com/watch?v=" + ID,
                 "https://www.youtube.com.example/watch?v=" + ID, "https://foo.youtube.com/watch?v=" + ID,
                 "https://youtu.be/" + ID + "/extra", "file:///data/test", "--exec some_command"}) {
-            assertNull(invalid, VideoLink.fromText(invalid));
+            assertTrue(invalid, VideoLink.parse(invalid).isEmpty());
         }
+    }
+
+    @Test public void mixedLinksAreCanonicalAndOrdered() {
+        String second = "https://www.youtube.com/watch?v=X_Y-0123456";
+        String third = "https://www.youtube.com/watch?v=0123456789A";
+        String input = "Text\n" + URL + "?bad\n" + URL + "&list=AB\r\n"
+                + "https://youtu.be/X_Y-0123456?t=5,https://m.youtube.com/shorts/" + ID
+                + ";youtu.be/0123456789A https://notyoutube.com/watch?v=99999999999 "
+                + "https://youtu.be/%%% " + second;
+        assertEquals(List.of(URL, second, third), VideoLink.parse(input));
     }
 
     @Test public void constrainsEveryFormatToChosenResolutionAndMp4() {

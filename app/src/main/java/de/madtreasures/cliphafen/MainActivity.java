@@ -17,6 +17,7 @@ import android.text.Spanned;
 import android.text.TextWatcher;
 import android.text.format.Formatter;
 import android.text.style.ImageSpan;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
@@ -33,20 +34,28 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+import de.madtreasures.cliphafen.DownloadQueue.Item;
+import de.madtreasures.cliphafen.DownloadQueue.Phase;
+import de.madtreasures.cliphafen.DownloadQueue.Snapshot;
+
 public final class MainActivity extends ComponentActivity {
     private final ExecutorService storage = Executors.newSingleThreadExecutor();
     private EditText link;
-    private Button paste;
     private Button download;
     private RadioGroup qualities;
-    private ProgressBar progress;
+    private TextView count;
     private TextView feedback;
+    private LinearLayout queue;
     private LinearLayout recent;
-    private SpannableString downloadLabel;
+    private List<String> links = Collections.emptyList();
+    private int savedCount;
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -54,36 +63,35 @@ public final class MainActivity extends ComponentActivity {
         setContentView(R.layout.activity_main);
         setupWindow();
         link = findViewById(R.id.link);
-        paste = findViewById(R.id.paste);
+        count = findViewById(R.id.count);
         download = findViewById(R.id.download);
         qualities = findViewById(R.id.qualities);
-        progress = findViewById(R.id.progress);
         feedback = findViewById(R.id.feedback);
         recent = findViewById(R.id.recent);
-        downloadLabel = new SpannableString("\uFFFC  " + getString(R.string.download));
-        downloadLabel.setSpan(new ImageSpan(this, R.drawable.ic_download, ImageSpan.ALIGN_CENTER),
-                0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        queue = findViewById(R.id.queue);
         link.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             public void afterTextChanged(Editable s) {}
-            public void onTextChanged(CharSequence s, int start, int before, int count) {
-                boolean empty = s.length() == 0;
-                paste.setText(empty ? getString(R.string.paste) : "✕");
-                paste.setContentDescription(getString(empty ? R.string.paste : R.string.clear));
-                if (!running()) {
-                    feedback.setVisibility(View.GONE);
-                    DownloadService.dismiss();
-                }
+            public void onTextChanged(CharSequence s, int start, int before, int length) {
+                updateSelection(s);
             }
         });
-        paste.setOnClickListener(v -> {
-            if (link.length() > 0) link.setText("");
-            else pasteLink();
+        updateSelection(link.getText());
+        link.setOnTouchListener((v, event) -> {
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN &&
+                    (v.canScrollVertically(1) || v.canScrollVertically(-1))) {
+                v.getParent().requestDisallowInterceptTouchEvent(true);
+            }
+            return false;
         });
-        download.setOnClickListener(v -> {
-            if (running()) startService(DownloadService.cancel(this));
-            else startDownload();
+        findViewById(R.id.paste).setOnClickListener(v -> {
+            StringBuilder text = new StringBuilder();
+            collectClip(text, getSystemService(ClipboardManager.class).getPrimaryClip());
+            appendLinks(text, R.string.no_clip);
         });
+        findViewById(R.id.clear).setOnClickListener(v -> link.setText(""));
+        findViewById(R.id.cancel_all).setOnClickListener(v -> cancel(null));
+        download.setOnClickListener(v -> startDownloads());
         findViewById(R.id.show_all).setOnClickListener(v ->
                 open(new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)));
         findViewById(R.id.info).setOnClickListener(v -> new AlertDialog.Builder(this)
@@ -97,17 +105,14 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void setupWindow() {
-        View header = findViewById(R.id.brand_bar);
-        View content = findViewById(R.id.content);
         float density = getResources().getDisplayMetrics().density;
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.screen), (screen, insets) -> {
             Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars()
                     | WindowInsetsCompat.Type.displayCutout() | WindowInsetsCompat.Type.ime());
-            header.setPadding(header.getPaddingLeft(), bars.top + Math.round(8 * density),
-                    header.getPaddingRight(), header.getPaddingBottom());
-            int side = Math.max(0, (screen.getWidth() - Math.round(540 * density)) / 2);
-            screen.setPadding(Math.max(side, bars.left), 0, Math.max(side, bars.right), 0);
-            content.setPadding(0, 0, 0, bars.bottom + Math.round(24 * density));
+            int width = getResources().getDisplayMetrics().widthPixels;
+            int side = Math.max(0, (width - Math.round(560 * density)) / 2);
+            screen.setPadding(Math.max(side, bars.left), bars.top, Math.max(side, bars.right),
+                    bars.bottom + Math.round(24 * density));
             return insets;
         });
     }
@@ -119,47 +124,86 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void handleShare(Intent intent) {
+        StringBuilder text = new StringBuilder();
         if (Intent.ACTION_SEND.equals(intent.getAction())) {
-            CharSequence text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
-            String video = text == null ? null : VideoLink.fromText(text.toString());
-            if (running()) {
-                Toast.makeText(this, R.string.already_running, Toast.LENGTH_LONG).show();
-                return;
-            }
-            link.setText(video == null ? "" : video);
-            if (video == null) showFeedback(R.string.invalid, true);
+            CharSequence value = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+            if (value != null) text.append(value);
+        } else if (Intent.ACTION_SEND_MULTIPLE.equals(intent.getAction())) {
+            List<CharSequence> values = intent.getCharSequenceArrayListExtra(Intent.EXTRA_TEXT);
+            if (values != null) for (CharSequence value : values) text.append(value).append('\n');
+        } else return;
+        collectClip(text, intent.getClipData());
+        appendLinks(text, R.string.invalid);
+        findViewById(R.id.screen).scrollTo(0, 0);
+    }
+
+    private static void collectClip(StringBuilder text, ClipData clip) {
+        if (clip == null) return;
+        for (int i = 0; i < clip.getItemCount(); i++) {
+            CharSequence value = clip.getItemAt(i).getText();
+            if (value != null) text.append('\n').append(value);
         }
     }
 
-    private void pasteLink() {
-        ClipData clip = getSystemService(ClipboardManager.class).getPrimaryClip();
-        if (clip != null && clip.getItemCount() > 0) {
-            CharSequence text = clip.getItemAt(0).getText();
-            String video = text == null ? null : VideoLink.fromText(text.toString());
-            if (video != null) {
-                link.setText(video);
-                return;
-            }
-        }
-        showFeedback(R.string.no_clip, true);
-    }
-
-    private boolean running() {
-        return DownloadService.status().getValue().running();
-    }
-
-    private void startDownload() {
-        String video = VideoLink.fromText(link.getText().toString());
-        if (video == null) {
-            showFeedback(R.string.invalid, true);
+    private void appendLinks(CharSequence text, int error) {
+        List<String> incoming = VideoLink.parse(text);
+        if (incoming.isEmpty()) {
+            showFeedback(error);
             return;
         }
-        link.clearFocus();
-        getSystemService(InputMethodManager.class).hideSoftInputFromWindow(link.getWindowToken(), 0);
+        LinkedHashSet<String> all = new LinkedHashSet<>(links);
+        if (!all.addAll(incoming)) {
+            Toast.makeText(this, R.string.already_added, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        StringBuilder combined = new StringBuilder();
+        for (String url : all) {
+            if (combined.length() > 0) combined.append('\n');
+            combined.append("https://").append(VideoLink.shortUrl(url));
+        }
+        if (combined.length() > 32768) {
+            showFeedback(R.string.input_full);
+            return;
+        }
+        link.setText(combined);
+        link.setSelection(link.length());
+    }
+
+    private void updateSelection(CharSequence text) {
+        feedback.setVisibility(View.GONE);
+        links = VideoLink.parse(text);
+        int n = links.size();
+        findViewById(R.id.clear).setVisibility(text.length() == 0 ? View.GONE : View.VISIBLE);
+        count.setText(text.length() == 0 ? getString(R.string.hint_lines)
+                : getResources().getQuantityString(R.plurals.recognized, n, n));
+        count.setTextColor(getColor(n > 0 ? R.color.accent : R.color.subtle));
+        String caption = n == 0 ? getString(R.string.download)
+                : getResources().getQuantityString(R.plurals.start_batch, n, n);
+        SpannableString label = new SpannableString("\uFFFC  " + caption);
+        label.setSpan(new ImageSpan(this, R.drawable.ic_download, ImageSpan.ALIGN_CENTER),
+                0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        download.setText(label);
+    }
+
+    private void startDownloads() {
+        if (links.isEmpty()) {
+            showFeedback(R.string.invalid);
+            return;
+        }
+        List<String> pending = new ArrayList<>(links);
+        for (Item item : DownloadService.status().getValue().items()) {
+            if (item.phase() != Phase.FAILED) pending.remove(item.url());
+        }
+        if (pending.isEmpty()) {
+            showFeedback(R.string.already_running);
+            return;
+        }
         int choice = qualities.getCheckedRadioButtonId();
         int resolution = choice == R.id.low ? 360 : choice == R.id.high ? 1080 : 720;
-        DownloadService.start(this, video, resolution);
-
+        if (!enqueue(pending, resolution)) return;
+        link.clearFocus();
+        getSystemService(InputMethodManager.class).hideSoftInputFromWindow(link.getWindowToken(), 0);
+        link.setText("");
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED && !getPreferences(0).getBoolean("asked", false)) {
             getPreferences(0).edit().putBoolean("asked", true).apply();
@@ -167,33 +211,75 @@ public final class MainActivity extends ComponentActivity {
         }
     }
 
-    private void showFeedback(int message, boolean error) {
+    private boolean enqueue(List<String> urls, int quality) {
+        try {
+            DownloadService.enqueue(this, urls, quality);
+            return true;
+        } catch (IllegalStateException | SecurityException e) {
+            showFeedback(R.string.service_error);
+            return false;
+        }
+    }
+
+    private void cancel(String url) {
+        try {
+            startService(DownloadService.cancel(this, url));
+        } catch (IllegalStateException | SecurityException e) {
+            showFeedback(R.string.service_error);
+        }
+    }
+
+    private void showFeedback(int message) {
         feedback.setVisibility(View.VISIBLE);
-        feedback.setTextColor(getColor(error ? R.color.error : R.color.teal_dark));
         feedback.setText(message);
     }
 
-    private void render(DownloadService.Status status) {
-        link.setEnabled(!status.running());
-        paste.setEnabled(!status.running());
-        for (int i = 0; i < qualities.getChildCount(); i++) {
-            qualities.getChildAt(i).setEnabled(!status.running());
-        }
-        download.setText(status.running() ? getString(R.string.cancel) : downloadLabel);
-        download.setEnabled(status.message() != R.string.cancelling);
-        progress.setVisibility(status.running() ? View.VISIBLE : View.GONE);
-        progress.setIndeterminate(status.percent() < 0);
-        progress.setProgress(status.percent());
-        if (status.message() == 0) {
-            if (!feedback.getText().toString().equals(getString(R.string.invalid))) {
-                feedback.setVisibility(View.GONE);
+    void render(Snapshot snapshot) {
+        findViewById(R.id.queue_header).setVisibility(snapshot.items().isEmpty() ? View.GONE : View.VISIBLE);
+        findViewById(R.id.cancel_all).setVisibility(snapshot.remaining() > 1 ? View.VISIBLE : View.GONE);
+        int index = 0;
+        for (Item item : snapshot.items()) {
+            View row = queue.getChildAt(index++);
+            if (row == null) {
+                row = getLayoutInflater().inflate(R.layout.queue_item, queue, false);
+                queue.addView(row);
             }
+            if (!item.equals(row.getTag())) bindItem(row, item);
         }
-        else {
-            showFeedback(status.message(), !status.running() && status.saved() == null);
-            if (status.running() && status.percent() >= 0) feedback.append("  " + status.percent() + " %");
-        }
-        if (status.saved() != null) refreshVideos();
+        if (index < queue.getChildCount()) queue.removeViews(index, queue.getChildCount() - index);
+        if (snapshot.saved() > savedCount) refreshVideos();
+        savedCount = snapshot.saved();
+    }
+
+    private void bindItem(View row, Item item) {
+        row.setTag(item);
+        TextView title = row.findViewById(R.id.title);
+        TextView status = row.findViewById(R.id.status);
+        TextView percent = row.findViewById(R.id.percent);
+        ProgressBar bar = row.findViewById(R.id.progress);
+        View cancel = row.findViewById(R.id.cancel);
+        View retry = row.findViewById(R.id.retry);
+        boolean failed = item.phase() == Phase.FAILED;
+        boolean active = item.phase() == Phase.RUNNING;
+        int label = switch (item.phase()) {
+            case WAITING -> R.string.waiting;
+            case STOPPING -> R.string.cancelling;
+            case FAILED, RUNNING -> item.message() == 0 ? R.string.preparing : item.message();
+        };
+        title.setText(item.title());
+        status.setText(getString(R.string.transfer_status, item.quality(), getString(label)));
+        status.setTextColor(getColor(failed ? R.color.error : R.color.subtle));
+        percent.setVisibility(item.percent() < 0 ? View.GONE : View.VISIBLE);
+        if (item.percent() >= 0) percent.setText(getString(R.string.transfer_percent, item.percent()));
+        bar.setVisibility(active ? View.VISIBLE : View.GONE);
+        bar.setIndeterminate(item.percent() < 0);
+        bar.setProgress(Math.max(0, item.percent()));
+        cancel.setContentDescription(getString(failed ? R.string.dismiss_item : R.string.cancel_item, item.title()));
+        cancel.setEnabled(item.phase() != Phase.STOPPING);
+        cancel.setOnClickListener(v -> cancel(item.url()));
+        retry.setVisibility(failed ? View.VISIBLE : View.GONE);
+        retry.setContentDescription(getString(R.string.retry_item, item.title()));
+        retry.setOnClickListener(v -> enqueue(Collections.singletonList(item.url()), item.quality()));
     }
 
     @Override protected void onStart() {

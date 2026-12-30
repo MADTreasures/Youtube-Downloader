@@ -19,7 +19,8 @@ import java.util.List;
 /** Scoped storage. The media provider resolves duplicate names without overwriting files. */
 final class VideoStore {
     private static final Uri COLLECTION = Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
-    private static final String DIRECTORY = Environment.DIRECTORY_DOWNLOADS + "/ClipHafen/";
+    private static final String DIRECTORY = Environment.DIRECTORY_DOWNLOADS + "/YouTube Downloader/";
+    private static final String LEGACY_DIRECTORY = Environment.DIRECTORY_DOWNLOADS + "/ClipHafen/";
 
     record Video(Uri uri, String name, long bytes) {}
 
@@ -57,10 +58,10 @@ final class VideoStore {
     static List<Video> recent(ContentResolver resolver) {
         List<Video> items = new ArrayList<>();
         String[] columns = {Downloads._ID, Downloads.DISPLAY_NAME, Downloads.SIZE};
-        String filter = Downloads.RELATIVE_PATH + " = ? AND " + Downloads.IS_PENDING + " = 0";
+        String filter = Downloads.RELATIVE_PATH + " IN (?, ?) AND " + Downloads.IS_PENDING + " = 0";
         try (Cursor cursor = resolver.query(COLLECTION, columns, filter,
-                new String[]{DIRECTORY}, Downloads.DATE_ADDED + " DESC, " + Downloads._ID + " DESC")) {
-            while (cursor != null && items.size() < 5 && cursor.moveToNext()) {
+                new String[]{DIRECTORY, LEGACY_DIRECTORY}, Downloads.DATE_ADDED + " DESC, " + Downloads._ID + " DESC")) {
+            while (cursor != null && items.size() < 12 && cursor.moveToNext()) {
                 Uri uri = ContentUris.withAppendedId(COLLECTION, cursor.getLong(0));
                 items.add(new Video(uri, cursor.getString(1), cursor.getLong(2)));
             }

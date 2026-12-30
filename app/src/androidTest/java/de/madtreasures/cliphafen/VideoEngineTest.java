@@ -39,7 +39,7 @@ public class VideoEngineTest {
                 }
             }
             AtomicBoolean progress = new AtomicBoolean();
-            VideoEngine engine = new VideoEngine(context, (message, percent) -> {
+            VideoEngine engine = new VideoEngine(context, (message, percent, title) -> {
                 if (percent > 0) progress.set(true);
             });
             Uri uri = engine.download(server.url("/clip.mpd").toString(), 720);

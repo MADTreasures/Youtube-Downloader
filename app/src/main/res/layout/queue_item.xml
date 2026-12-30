@@ -1,0 +1,63 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="9dp"
+    android:background="@drawable/card"
+    android:gravity="center_vertical"
+    android:paddingStart="16dp"
+    android:paddingTop="14dp"
+    android:paddingEnd="3dp"
+    android:paddingBottom="14dp">
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+        <TextView
+            android:id="@+id/title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:textColor="@color/ink"
+            android:textSize="15sp" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:gravity="center_vertical">
+            <TextView
+                android:id="@+id/status"
+                style="@style/Caption"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:textSize="13sp" />
+            <TextView
+                android:id="@+id/percent"
+                style="@style/Caption"
+                android:textColor="@color/accent"
+                android:textSize="13sp" />
+        </LinearLayout>
+        <ProgressBar
+            android:id="@+id/progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="6dp"
+            android:layout_marginTop="10dp"
+            android:indeterminateTint="@color/blue"
+            android:progressBackgroundTint="@color/edge"
+            android:progressTint="@color/blue" />
+    </LinearLayout>
+    <ImageButton
+        android:id="@+id/retry"
+        style="@style/IconAction"
+        android:contentDescription="@string/retry"
+        android:src="@drawable/ic_retry"
+        android:visibility="gone" />
+    <ImageButton
+        android:id="@+id/cancel"
+        style="@style/IconAction"
+        android:contentDescription="@string/cancel"
+        android:src="@drawable/ic_close" />
+</LinearLayout>

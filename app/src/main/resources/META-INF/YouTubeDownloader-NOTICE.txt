@@ -1,4 +1,4 @@
-ClipHafen
+YouTube Downloader
 Source and build instructions: https://github.com/MADTreasures/Youtube-Downloader
 This application includes youtubedl-android and is distributed under GNU GPL version 3.
 The program is provided without warranty.

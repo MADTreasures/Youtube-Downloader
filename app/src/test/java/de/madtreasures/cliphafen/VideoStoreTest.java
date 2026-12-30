@@ -80,7 +80,7 @@ public class VideoStoreTest {
         @Override public String getType(Uri uri) { return "video/mp4"; }
 
         @Override public Uri insert(Uri uri, ContentValues values) {
-            assertEquals("Download/ClipHafen/", values.getAsString(MediaStore.Downloads.RELATIVE_PATH));
+            assertEquals("Download/YouTube Downloader/", values.getAsString(MediaStore.Downloads.RELATIVE_PATH));
             assertEquals("video/mp4", values.getAsString(MediaStore.Downloads.MIME_TYPE));
             assertEquals("1", values.getAsString(MediaStore.Downloads.IS_PENDING));
             return ContentUris.withAppendedId(uri, 17);

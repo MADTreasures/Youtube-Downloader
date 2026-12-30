@@ -9,23 +9,37 @@ import com.yausername.youtubedl_android.YoutubeDLRequest;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import kotlin.Unit;
 
 final class VideoEngine {
-    interface Progress {
-        void update(int message, int percent);
-    }
-
-    private static final Pattern PERCENT = Pattern.compile("^clip:\\s*(\\d+)(?:\\.\\d+)?%");
+    private static final Pattern PERCENT = Pattern.compile(
+            "^video:\\s*(\\d{1,3})(?:\\.\\d+)?%[|]([^|]*)[|](.*)$");
+    private static boolean initialized;
     private final Context context;
-    private final Progress progress;
+    private final DownloadQueue.Progress progress;
 
-    VideoEngine(Context context, Progress progress) {
+    VideoEngine(Context context, DownloadQueue.Progress progress) {
         this.context = context;
         this.progress = progress;
+    }
+
+    // Only extraction is serialized. Downloads use independent processes and folders.
+    private static synchronized void initialize(Context context) throws Exception {
+        if (initialized) return;
+        File[] stale = context.getCacheDir().listFiles(file -> file.isDirectory()
+                && (file.getName().equals("transfer") || file.getName().startsWith("video-transfer-")));
+        if (stale != null) for (File dir : stale) clear(dir);
+        File executable = new File(context.getNoBackupFilesDir(),
+                YoutubeDL.baseName + "/" + YoutubeDL.ytdlpDirName + "/" + YoutubeDL.ytdlpBin);
+        if (executable.lastModified() < new File(context.getApplicationInfo().sourceDir).lastModified()
+                && executable.exists() && !executable.delete()) throw new IOException("Cannot update engine");
+        YoutubeDL.getInstance().init(context);
+        FFmpeg.getInstance().init(context);
+        initialized = true;
     }
 
     static String format(int resolution) {
@@ -39,22 +53,11 @@ final class VideoEngine {
     }
 
     Uri download(String url, int resolution) throws Exception {
-        File working = new File(context.getCacheDir(), "transfer");
-        clear(working);
-        if (!working.mkdirs()) throw new IOException("No work directory");
+        initialize(context);
+        if (Thread.interrupted()) throw new InterruptedException();
+        File working = Files.createTempDirectory(context.getCacheDir().toPath(), "video-transfer-").toFile();
         try {
-            YoutubeDL loader = YoutubeDL.getInstance();
-            // The library extracts its raw resource only once. Reset that copy on APK upgrades.
-            File executable = new File(context.getNoBackupFilesDir(),
-                    YoutubeDL.baseName + "/" + YoutubeDL.ytdlpDirName + "/" + YoutubeDL.ytdlpBin);
-            if (executable.lastModified() < new File(context.getApplicationInfo().sourceDir).lastModified()) {
-                if (executable.exists() && !executable.delete()) throw new IOException("Cannot update engine");
-            }
-            loader.init(context);
-            FFmpeg.getInstance().init(context);
-            if (Thread.interrupted()) throw new InterruptedException();
-            progress.update(R.string.checking, -1);
-
+            progress.update(R.string.checking, -1, null);
             YoutubeDLRequest request = new YoutubeDLRequest(url)
                     .addOption("--ignore-config")
                     .addOption("--no-playlist")
@@ -70,14 +73,17 @@ final class VideoEngine {
                     .addOption("-o", new File(working, "%(title).120B [%(id)s].%(ext)s").getPath())
                     .addOption("--newline")
                     .addOption("--progress-delta", "0.5")
-                    .addOption("--progress-template", "download:clip:%(progress._percent_str)s");
+                    .addOption("--progress-template", "download:video:%(progress._percent_str)s|%(info.vcodec)s|%(info.title).160s");
 
-            loader.execute(request, null, (percent, eta, line) -> {
+            YoutubeDL.getInstance().execute(request, working.getName(), (percent, eta, line) -> {
                 Matcher match = PERCENT.matcher(line);
                 if (match.find()) {
-                    progress.update(R.string.downloading, Integer.parseInt(match.group(1)));
+                    int message = "none".equals(match.group(2)) ? R.string.audio : R.string.downloading;
+                    String title = match.group(3).trim();
+                    progress.update(message, Integer.parseInt(match.group(1)),
+                            title.isEmpty() || title.equals("NA") ? null : title);
                 } else if (line.startsWith("[Merger]")) {
-                    progress.update(R.string.merging, -1);
+                    progress.update(R.string.merging, -1, null);
                 }
                 return Unit.INSTANCE;
             });
@@ -87,7 +93,7 @@ final class VideoEngine {
             if (files == null || files.length != 1 || files[0].length() == 0) {
                 throw new IOException("No complete MP4");
             }
-            progress.update(R.string.publishing, -1);
+            progress.update(R.string.publishing, -1, null);
             return VideoStore.publish(context.getContentResolver(), files[0]);
         } finally {
             clear(working);

@@ -1,35 +1,43 @@
 package de.madtreasures.cliphafen;
 
 import java.net.URI;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Only an isolated YouTube video ID ever reaches the download engine. */
+/** Only canonical single-video URLs ever reach the download engine. */
 final class VideoLink {
     private static final List<String> HOSTS = Arrays.asList("youtube.com", "www.youtube.com",
             "m.youtube.com", "music.youtube.com", "youtube-nocookie.com", "www.youtube-nocookie.com");
-    private static final Pattern LINK = Pattern.compile("(?i)(?:^|[\\s<(])((?:https?://)?(?:(?:www|m|music)\\.)?(?:youtube(?:-nocookie)?\\.com|youtu\\.be)/[^\\s>]+)");
+    private static final Pattern LINK = Pattern.compile("(?i)(?:^|[\\s,;<(])"
+            + "((?:https?://)?(?:(?:www|m|music)\\.)?(?:youtube(?:-nocookie)?\\.com|youtu\\.be)/[^\\s,;>]+)");
     private static final Pattern VIDEO_ID = Pattern.compile("[a-zA-Z0-9_-]{11}");
+    private static final String BASE = "https://www.youtube.com/watch?v=";
 
-    static String fromText(String text) {
-        if (text == null || text.length() > 8192) return null;
-        Matcher links = LINK.matcher(text);
-        while (links.find()) {
-            String link = links.group(1).replaceFirst("[.,!)]+$", "");
-            try {
-                URI uri = URI.create(link.contains("://") ? link : "https://" + link);
-                String id = getId(uri);
-                if (id != null && VIDEO_ID.matcher(id).matches()) {
-                    return "https://www.youtube.com/watch?v=" + id;
+    static List<String> parse(CharSequence text) {
+        LinkedHashSet<String> unique = new LinkedHashSet<>();
+        if (text != null) {
+            Matcher links = LINK.matcher(text);
+            while (links.find()) {
+                String link = links.group(1).replaceFirst("[.!)]+$", "");
+                try {
+                    URI uri = URI.create(link.contains("://") ? link : "https://" + link);
+                    String id = getId(uri);
+                    if (id != null && VIDEO_ID.matcher(id).matches()) unique.add(BASE + id);
+                } catch (IllegalArgumentException ignored) {
+                    // Skip malformed links without losing valid entries later in the text.
                 }
-            } catch (IllegalArgumentException ignored) {
-                // Other words in shared text can look like malformed URLs.
             }
         }
-        return null;
+        return new ArrayList<>(unique);
+    }
+
+    static String shortUrl(String url) {
+        return url.replace(BASE, "youtu.be/");
     }
 
     private static String getId(URI uri) {
