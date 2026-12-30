@@ -1,6 +1,11 @@
 package de.madtreasures.cliphafen;
 
-import static org.junit.Assert.*;
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
+import static org.robolectric.Shadows.shadowOf;
 
 import android.content.ContentProvider;
 import android.content.ContentResolver;
@@ -25,6 +30,7 @@ import org.robolectric.annotation.Config;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.file.Files;
 
 @RunWith(RobolectricTestRunner.class)
@@ -52,7 +58,15 @@ public class VideoStoreTest {
     }
 
     @Test public void failedWriteRemovesPendingEntry() {
-        provider.failWrite = true;
+        Uri directory = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+        Uri pending = ContentUris.withAppendedId(directory, 17);
+        // Robolectric substitutes an output sink for FileNotFoundException.
+        // Throw during the actual copy to model a full storage volume.
+        shadowOf(resolver).registerOutputStream(pending, new OutputStream() {
+            @Override public void write(int value) throws IOException {
+                throw new IOException("No space left on device");
+            }
+        });
         assertThrows(IOException.class, () -> VideoStore.publish(resolver, source));
         assertFalse(provider.published);
         assertTrue(provider.deleted);
@@ -60,7 +74,7 @@ public class VideoStoreTest {
 
     public static class StoreProvider extends ContentProvider {
         File destination;
-        boolean published, deleted, failWrite;
+        boolean published, deleted;
 
         @Override public boolean onCreate() { return true; }
         @Override public String getType(Uri uri) { return "video/mp4"; }
@@ -73,7 +87,6 @@ public class VideoStoreTest {
         }
 
         @Override public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
-            if (failWrite) throw new FileNotFoundException();
             return ParcelFileDescriptor.open(destination, ParcelFileDescriptor.MODE_WRITE_ONLY);
         }
 
