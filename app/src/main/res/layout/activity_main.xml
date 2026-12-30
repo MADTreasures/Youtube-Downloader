@@ -1,0 +1,247 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/screen"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipToPadding="false"
+    android:fillViewport="true"
+    android:scrollbars="none">
+
+    <LinearLayout
+        android:id="@+id/content"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+        android:focusableInTouchMode="true"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:id="@+id/brand_bar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@color/sky"
+            android:gravity="center_vertical"
+            android:paddingStart="22dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="2dp">
+
+            <ImageView
+                android:layout_width="35dp"
+                android:layout_height="35dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_brand" />
+
+            <TextView
+                style="@style/Heading"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_marginStart="10dp"
+                android:text="@string/app_name"
+                android:textSize="23sp" />
+
+            <ImageButton
+                android:id="@+id/info"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/info"
+                android:src="@drawable/ic_info" />
+        </LinearLayout>
+
+        <ImageView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:adjustViewBounds="true"
+            android:scaleType="fitXY"
+            android:importantForAccessibility="no"
+            android:src="@drawable/harbour" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="-27dp"
+            android:background="@drawable/card"
+            android:elevation="3dp"
+            android:orientation="vertical"
+            android:outlineSpotShadowColor="#52547577"
+            android:padding="20dp">
+
+            <TextView style="@style/Heading" android:text="@string/new_video" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/field"
+                android:gravity="center_vertical"
+                android:paddingStart="14dp"
+                android:paddingEnd="3dp">
+
+                <EditText
+                    android:id="@+id/link"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:autofillHints="url"
+                    android:background="@null"
+                    android:drawableStart="@drawable/ic_link"
+                    android:drawablePadding="10dp"
+                    android:hint="@string/link_hint"
+                    android:imeOptions="actionDone"
+                    android:inputType="textUri|textNoSuggestions"
+                    android:maxLength="8192"
+                    android:minHeight="54dp"
+                    android:singleLine="true"
+                    android:textColor="@color/ink"
+                    android:textColorHint="@color/subtle"
+                    android:textSize="16sp" />
+
+                <Button
+                    android:id="@+id/paste"
+                    style="@style/TextAction"
+                    android:text="@string/paste" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/feedback"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:accessibilityLiveRegion="polite"
+                android:textColor="@color/error"
+                android:textSize="14sp"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:gravity="center_vertical">
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="@string/quality"
+                    android:textColor="@color/ink"
+                    android:textSize="15sp" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/format"
+                    android:textColor="@color/subtle"
+                    android:textSize="14sp" />
+            </LinearLayout>
+
+            <RadioGroup
+                android:id="@+id/qualities"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="horizontal">
+                <RadioButton
+                    android:id="@+id/low"
+                    style="@style/Chip"
+                    android:text="@string/quality_low" />
+                <RadioButton
+                    android:id="@+id/medium"
+                    style="@style/Chip"
+                    android:layout_marginHorizontal="9dp"
+                    android:checked="true"
+                    android:text="@string/quality_med" />
+                <RadioButton
+                    android:id="@+id/high"
+                    style="@style/Chip"
+                    android:text="@string/quality_high" />
+            </RadioGroup>
+
+            <ProgressBar
+                android:id="@+id/progress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="10dp"
+                android:layout_marginTop="14dp"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/download"
+                style="@style/TextAction"
+                android:layout_width="match_parent"
+                android:layout_marginTop="20dp"
+                android:background="@drawable/action"
+                android:elevation="0dp"
+                android:gravity="center"
+                android:minHeight="56dp"
+                android:stateListAnimator="@null"
+                android:text="@string/download"
+                android:textColor="#FFFFFF"
+                android:textSize="17sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:gravity="center_vertical"
+            android:minHeight="48dp"
+            android:paddingStart="23dp"
+            android:paddingEnd="13dp">
+            <TextView
+                style="@style/Heading"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:text="@string/downloads"
+                android:textSize="20sp" />
+            <Button
+                android:id="@+id/show_all"
+                style="@style/TextAction"
+                android:text="@string/show_all" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/empty"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="23dp"
+            android:layout_marginTop="10dp"
+            android:gravity="center_vertical">
+
+            <ImageView
+                android:layout_width="54dp"
+                android:layout_height="54dp"
+                android:background="@drawable/circle"
+                android:importantForAccessibility="no"
+                android:scaleType="center"
+                android:src="@drawable/ic_folder" />
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="15dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="@string/empty_title"
+                    android:textColor="@color/ink"
+                    android:textSize="16sp" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:lineSpacingExtra="2dp"
+                    android:text="@string/empty_hint"
+                    android:textColor="@color/subtle"
+                    android:textSize="14sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/recent"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="16dp"
+            android:orientation="vertical" />
+    </LinearLayout>
+</ScrollView>

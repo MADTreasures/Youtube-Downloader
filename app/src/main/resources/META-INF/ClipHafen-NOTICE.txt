@@ -1,0 +1,15 @@
+ClipHafen
+Source and build instructions: https://github.com/MADTreasures/Youtube-Downloader
+This application includes youtubedl-android and is distributed under GNU GPL version 3.
+The program is provided without warranty.
+
+youtubedl-android 0.18.1 and its FFmpeg package
+https://github.com/JunkFood02/youtubedl-android
+https://github.com/yausername/youtubedl-android
+
+yt-dlp 2026.12.12 and bundled dependencies
+https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12
+
+FFmpeg https://ffmpeg.org/
+Python https://www.python.org/
+QuickJS https://bellard.org/quickjs/
