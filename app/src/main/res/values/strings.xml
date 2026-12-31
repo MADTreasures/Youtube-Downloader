@@ -1,7 +1,9 @@
 <resources>
     <string name="app_name">YouTube Downloader</string>
+    <string name="launcher_name">YouTube Downloader 1.2</string>
+    <string name="check_browser">Im Browser prüfen</string>
     <string name="info">Über die App</string>
-    <string name="info_body">Füge mehrere YouTube-Links ein oder teile Videos nacheinander mit dieser App. Jeder Link zählt nur einmal. Erst ein Tipp auf „Herunterladen“ startet die Auswahl.\n\nZwei Videos laden gleichzeitig. Weitere folgen automatisch. Bei getrennten Bild- und Tonspuren zeigt die App den Fortschritt pro Spur an. Die gewählte Auflösung ist die maximale Bildhöhe.\n\nNeue Videos findest du unter Downloads/YouTube Downloader. Die App verarbeitet die Links direkt auf deinem Gerät mit yt-dlp und FFmpeg.\n\nLade nur eigene oder ausdrücklich freigegebene Videos herunter. Beachte die YouTube-Nutzungsbedingungen. Playlists, private Videos und laufende Livestreams werden nicht unterstützt.</string>
+    <string name="info_body">Füge mehrere YouTube-Links ein oder teile Videos nacheinander mit dieser App. Jeder Link zählt nur einmal. Erst ein Tipp auf „Herunterladen“ startet die Auswahl.\n\nVideos laden nacheinander mit 15 Sekunden Pause. Bei einer Roboterprüfung, zu vielen Anfragen oder verweigertem Zugriff hält die Liste an. Die Pfeile starten die Videos später einzeln. Eine Bestätigung im Browser gilt nur für die Browsersitzung. Bei getrennten Bild- und Tonspuren zeigt die App den Fortschritt pro Spur an. Die gewählte Auflösung ist die maximale Bildhöhe.\n\nNeue Videos findest du unter Downloads/YouTube Downloader. Die App verarbeitet die Links direkt auf deinem Gerät mit yt-dlp und FFmpeg.\n\nLade nur eigene oder ausdrücklich freigegebene Videos herunter. Beachte die YouTube-Nutzungsbedingungen. Playlists, private Videos und laufende Livestreams werden nicht unterstützt.</string>
     <string name="source">Quellcode</string>
     <string name="links">Videolinks</string>
     <string name="link_hint">YouTube-Links hier einfügen</string>
@@ -37,12 +39,15 @@
     <string name="notification_progress">%1$d von %2$d verarbeitet</string>
     <string name="notification_done">Gespeichert · %1$d</string>
     <string name="notification_errors">\u0020· Fehlgeschlagen · %1$d</string>
+    <string name="notification_paused">\u0020· Pausiert · %1$d</string>
     <string name="already_added">Diese Videos sind bereits in der Liste.</string>
     <string name="already_running">Diese Videos werden bereits geladen oder warten.</string>
     <string name="invalid">Gib mindestens einen gültigen YouTube-Link zu einem Video oder Short ein.</string>
     <string name="no_clip">Die Zwischenablage enthält keinen gültigen YouTube-Link.</string>
     <string name="input_full">Zu viele Links für eine Auswahl. Starte zuerst die aktuelle Liste.</string>
     <string name="waiting">Wartet</string>
+    <string name="delay">Start in %1$d s</string>
+    <string name="paused">Pausiert. Später mit dem Pfeil starten.</string>
     <string name="preparing">Wird vorbereitet …</string>
     <string name="checking">Video wird geprüft …</string>
     <string name="downloading">Video</string>
@@ -56,7 +61,17 @@
     <string name="no_format">Kein passendes MP4-Format verfügbar.</string>
     <string name="storage_full">Zu wenig Speicherplatz.</string>
     <string name="storage_error">Speicher nicht verfügbar.</string>
-    <string name="restricted">YouTube hat den Zugriff abgelehnt oder das Video ist nicht verfügbar.</string>
+    <string name="verification_required">Roboterprüfung erforderlich. Die Bestätigung im Browser gilt nur dort.</string>
+    <string name="too_many_requests">Zu viele Anfragen (HTTP 429). Bitte eine längere Pause einlegen.</string>
+    <string name="rate_limited">YouTube begrenzt die Anfragen vorübergehend. Bitte später erneut versuchen.</string>
+    <string name="forbidden">Zugriff verweigert (HTTP 403). Bitte später erneut versuchen.</string>
+    <string name="server_error">Serverfehler. Bitte später erneut versuchen.</string>
+    <string name="private_video">Dieses Video ist privat.</string>
+    <string name="members_only">Dieses Video ist nur für Kanalmitglieder verfügbar.</string>
+    <string name="region_restricted">Dieses Video ist in deiner Region nicht verfügbar.</string>
+    <string name="age_restricted">Altersbestätigung erforderlich. Öffne das Video in YouTube.</string>
+    <string name="login_required">Anmeldung erforderlich. Der Downloader ist nicht bei YouTube angemeldet.</string>
+    <string name="video_unavailable">YouTube meldet dieses Video als nicht verfügbar.</string>
     <string name="network_error">Prüfe deine Internetverbindung.</string>
     <string name="service_error">Der Download konnte nicht starten. Öffne die App erneut.</string>
     <string name="timeout">Android hat den Download nach Ablauf der Zeit beendet.</string>

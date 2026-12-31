@@ -29,10 +29,13 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.ComponentActivity;
+import androidx.browser.customtabs.CustomTabsClient;
+import androidx.browser.customtabs.CustomTabsIntent;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.lifecycle.Lifecycle;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -56,6 +59,7 @@ public final class MainActivity extends ComponentActivity {
     private LinearLayout recent;
     private List<String> links = Collections.emptyList();
     private int savedCount;
+    private String runningUrl;
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -192,7 +196,7 @@ public final class MainActivity extends ComponentActivity {
         }
         List<String> pending = new ArrayList<>(links);
         for (Item item : DownloadService.status().getValue().items()) {
-            if (item.phase() != Phase.FAILED) pending.remove(item.url());
+            if (!item.phase().retryable()) pending.remove(item.url());
         }
         if (pending.isEmpty()) {
             showFeedback(R.string.already_running);
@@ -237,8 +241,16 @@ public final class MainActivity extends ComponentActivity {
     void render(Snapshot snapshot) {
         findViewById(R.id.queue_header).setVisibility(snapshot.items().isEmpty() ? View.GONE : View.VISIBLE);
         findViewById(R.id.cancel_all).setVisibility(snapshot.remaining() > 1 ? View.VISIBLE : View.GONE);
+        // Open only on a new verification failure while this screen is in the foreground.
+        // Returning from the browser, rotating or restoring an old failure must not open it again.
+        String previous = runningUrl;
+        runningUrl = null;
+        String verification = null;
         int index = 0;
         for (Item item : snapshot.items()) {
+            if (item.phase() == Phase.RUNNING) runningUrl = item.url();
+            if (item.phase() == Phase.FAILED && item.message() == R.string.verification_required
+                    && item.url().equals(previous)) verification = item.url();
             View row = queue.getChildAt(index++);
             if (row == null) {
                 row = getLayoutInflater().inflate(R.layout.queue_item, queue, false);
@@ -249,6 +261,18 @@ public final class MainActivity extends ComponentActivity {
         if (index < queue.getChildCount()) queue.removeViews(index, queue.getChildCount() - index);
         if (snapshot.saved() > savedCount) refreshVideos();
         savedCount = snapshot.saved();
+        if (verification != null && getLifecycle().getCurrentState() == Lifecycle.State.RESUMED) {
+            checkInBrowser(verification);
+        }
+    }
+
+    private void checkInBrowser(String url) {
+        // Only the canonical video URL is passed to the browser. It owns the entire session.
+        if (!VideoLink.parse(url).equals(Collections.singletonList(url))) return;
+        Intent intent = new CustomTabsIntent.Builder().setShowTitle(true).build().intent;
+        String browser = CustomTabsClient.getPackageName(this, Collections.emptyList());
+        if (browser != null) intent.setPackage(browser);
+        open(intent.setData(Uri.parse(url)));
     }
 
     private void bindItem(View row, Item item) {
@@ -261,25 +285,29 @@ public final class MainActivity extends ComponentActivity {
         View retry = row.findViewById(R.id.retry);
         boolean failed = item.phase() == Phase.FAILED;
         boolean active = item.phase() == Phase.RUNNING;
-        int label = switch (item.phase()) {
-            case WAITING -> R.string.waiting;
-            case STOPPING -> R.string.cancelling;
-            case FAILED, RUNNING -> item.message() == 0 ? R.string.preparing : item.message();
+        String label = switch (item.phase()) {
+            case WAITING -> item.delay() > 0 ? getString(R.string.delay, item.delay()) : getString(R.string.waiting);
+            case STOPPING -> getString(R.string.cancelling);
+            case PAUSED -> getString(R.string.paused);
+            case FAILED, RUNNING -> getString(item.message() == 0 ? R.string.preparing : item.message());
         };
         title.setText(item.title());
-        status.setText(getString(R.string.transfer_status, item.quality(), getString(label)));
+        status.setText(getString(R.string.transfer_status, item.quality(), label));
         status.setTextColor(getColor(failed ? R.color.error : R.color.subtle));
         percent.setVisibility(item.percent() < 0 ? View.GONE : View.VISIBLE);
         if (item.percent() >= 0) percent.setText(getString(R.string.transfer_percent, item.percent()));
         bar.setVisibility(active ? View.VISIBLE : View.GONE);
         bar.setIndeterminate(item.percent() < 0);
         bar.setProgress(Math.max(0, item.percent()));
-        cancel.setContentDescription(getString(failed ? R.string.dismiss_item : R.string.cancel_item, item.title()));
+        cancel.setContentDescription(getString(item.phase().retryable() ? R.string.dismiss_item : R.string.cancel_item, item.title()));
         cancel.setEnabled(item.phase() != Phase.STOPPING);
         cancel.setOnClickListener(v -> cancel(item.url()));
-        retry.setVisibility(failed ? View.VISIBLE : View.GONE);
+        retry.setVisibility(item.phase().retryable() ? View.VISIBLE : View.GONE);
         retry.setContentDescription(getString(R.string.retry_item, item.title()));
         retry.setOnClickListener(v -> enqueue(Collections.singletonList(item.url()), item.quality()));
+        View browser = row.findViewById(R.id.check_browser);
+        browser.setVisibility(failed ? View.VISIBLE : View.GONE);
+        browser.setOnClickListener(v -> checkInBrowser(item.url()));
     }
 
     @Override protected void onStart() {

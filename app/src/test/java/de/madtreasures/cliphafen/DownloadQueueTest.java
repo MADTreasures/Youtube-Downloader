@@ -9,7 +9,6 @@ import org.junit.Test;
 
 import java.io.IOException;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -24,7 +23,7 @@ public class DownloadQueueTest {
         final int quality;
         final DownloadQueue.Progress progress;
         final CountDownLatch gate = new CountDownLatch(1);
-        boolean fail;
+        String problem;
 
         Attempt(String url, int quality, DownloadQueue.Progress progress) {
             this.url = url;
@@ -32,119 +31,163 @@ public class DownloadQueueTest {
             this.progress = progress;
         }
 
-        void finish(boolean fail) {
-            this.fail = fail;
+        void finish(String problem) {
+            this.problem = problem;
             gate.countDown();
         }
     }
 
-    // The transfers run on real worker threads. The test drives the main event loop explicitly.
+    // Real worker threads; the test controls delivery of main-thread callbacks and timer ticks.
     private final BlockingQueue<Runnable> events = new LinkedBlockingQueue<>();
+    private final BlockingQueue<Runnable> ticks = new LinkedBlockingQueue<>();
     private final BlockingQueue<Attempt> starts = new LinkedBlockingQueue<>();
     private Snapshot state = Snapshot.EMPTY;
     private final DownloadQueue queue = new DownloadQueue(events::add, (url, quality, progress) -> {
         Attempt attempt = new Attempt(url, quality, progress);
         starts.add(attempt);
         attempt.gate.await();
-        if (attempt.fail) throw new IOException();
-    }, e -> 42, next -> state = next, Snapshot.EMPTY);
+        if (attempt.problem != null) throw new IOException(attempt.problem);
+    }, ticks::add, next -> state = next, Snapshot.EMPTY);
 
     private static <T> T take(BlockingQueue<T> values) throws InterruptedException {
         T value = values.poll(5, TimeUnit.SECONDS);
-        assertNotNull("Expected an event from a transfer thread", value);
+        assertNotNull("Expected a callback", value);
         return value;
-    }
-
-    private Map<String, Attempt> twoRunning() throws InterruptedException {
-        Attempt first = take(starts);
-        Attempt second = take(starts);
-        return Map.of(first.url, first, second.url, second);
     }
 
     private void next() throws InterruptedException { take(events).run(); }
 
+    private Attempt afterPause() throws InterruptedException {
+        for (int i = 15; i > 0; i--) {
+            assertTrue(starts.isEmpty());
+            assertEquals(1, ticks.size());
+            assertEquals(i, state.items().stream().filter(item -> item.phase() == Phase.WAITING)
+                    .findFirst().orElseThrow().delay());
+            take(ticks).run();
+        }
+        assertTrue(ticks.isEmpty());
+        return take(starts);
+    }
+
     @After public void shutdown() { queue.close(); }
 
-    @Test public void twoRunTogetherAndNewLinksJoinInOrder() throws Exception {
-        queue.add(List.of("a", "b", "c", "b"), 720);
-        Map<String, Attempt> running = twoRunning();
-        queue.add(List.of("a", "d"), 1080);
-        assertEquals(4, state.remaining());
-        assertEquals(Phase.WAITING, state.items().get(2).phase());
-        assertEquals(Phase.WAITING, state.items().get(3).phase());
-        assertTrue(starts.isEmpty());
-        running.get("b").progress.update(10, 65, "Video B");
-        next();
-        assertEquals(65, state.items().get(1).percent());
-        assertEquals(-1, state.items().get(0).percent());
-        running.get("b").finish(false);
-        next();
-        Attempt third = take(starts);
-        assertEquals("c", third.url);
-        assertEquals(720, third.quality);
-        running.get("a").finish(false);
-        next();
-        Attempt fourth = take(starts);
-        assertEquals("d", fourth.url);
-        assertEquals(1080, fourth.quality);
-        third.finish(false);
-        fourth.finish(false);
-        next();
-        next();
-        assertEquals(4, state.saved());
-        assertEquals(0, state.remaining());
+    @Test public void sevenLinksRunInOrderWithSixPauses() throws Exception {
+        queue.add(List.of("a", "b", "c", "d", "b", "e", "f", "g"), 360);
+        assertEquals(7, state.remaining());
+        for (String url : List.of("a", "b", "c", "d", "e", "f", "g")) {
+            Attempt current = url.equals("a") ? take(starts) : afterPause();
+            assertEquals(url, current.url);
+            assertEquals(360, current.quality);
+            assertEquals(1, state.items().stream().filter(i -> i.phase() == Phase.RUNNING).count());
+            current.finish(null);
+            next();
+        }
+        assertEquals(7, state.saved());
+        assertTrue(ticks.isEmpty());
+        assertTrue(state.items().isEmpty());
     }
 
-    @Test public void failedVideoCanRetryWhileOthersContinue() throws Exception {
+    @Test public void appendingDuringDelayDoesNotShortenItOrCreateAnotherTimer() throws Exception {
+        queue.add(List.of("a", "b"), 720);
+        Attempt a = take(starts);
+        a.progress.update(10, 65, "Video A");
+        next();
+        assertEquals(65, state.items().get(0).percent());
+        a.finish(null);
+        next();
+        queue.add(List.of("b", "c"), 1080);
+        Attempt b = afterPause();
+        assertEquals("b", b.url);
+        assertEquals(720, b.quality);
+        b.finish(null);
+        next();
+        assertEquals(1080, afterPause().quality);
+    }
+
+    @Test public void humanCheckStopsAllOtherLinksUntilExplicitRetry() throws Exception {
         queue.add(List.of("a", "b", "c"), 360);
-        Map<String, Attempt> pair = twoRunning();
-        pair.get("a").finish(true);
+        take(starts).finish("ERROR: [youtube] a: Sign in to confirm you’re not a bot");
+        next();
+        assertEquals(R.string.verification_required, state.items().get(0).message());
+        assertEquals(1, state.failures());
+        assertEquals(2, state.paused());
+        assertEquals(0, state.remaining());
+        assertTrue(ticks.isEmpty());
+        assertTrue(starts.isEmpty());
+        queue.cancel("c");
+        queue.add(List.of("b"), 360);
+        assertEquals(1, state.remaining());
+        assertEquals("b", afterPause().url);
+    }
+
+    @Test public void rateLimitedQueueDoesNotResumeAfterServiceRecreation() throws Exception {
+        queue.add(List.of("a", "b"), 720);
+        take(starts).finish("ERROR: HTTP Error 429: Too Many Requests");
+        next();
+        assertTrue(ticks.isEmpty());
+        assertEquals(1, state.paused());
+        DownloadQueue restored = new DownloadQueue(events::add, (url, quality, progress) -> {
+            starts.add(new Attempt(url, quality, progress));
+        }, ticks::add, next -> state = next, state);
+        try {
+            restored.cancel("a");
+            assertEquals(0, state.remaining());
+            assertEquals(1, state.paused());
+            assertTrue(starts.isEmpty());
+            restored.add(List.of("b"), 720);
+            assertEquals("b", take(starts).url);
+            next();
+            assertEquals(1, state.saved());
+        } finally {
+            restored.close();
+        }
+    }
+
+    @Test public void unavailableVideoDoesNotBlockOtherVideosOrManualRetry() throws Exception {
+        queue.add(List.of("a", "b"), 360);
+        Attempt a = take(starts);
+        a.finish("ERROR: [youtube] a: Private video. Sign in");
         next();
         assertEquals(1, state.failures());
-        assertEquals(42, state.items().get(0).message());
-        Attempt third = take(starts);
-        assertEquals("c", third.url);
+        assertEquals(R.string.private_video, state.items().get(0).message());
+        Attempt b = afterPause();
+        assertEquals("b", b.url);
         queue.add(List.of("a"), 360);
-        pair.get("b").finish(false);
+        b.finish(null);
         next();
-        Attempt retry = take(starts);
+        Attempt retry = afterPause();
         assertEquals("a", retry.url);
-        pair.get("a").progress.update(10, 90, "Old result");
+        a.progress.update(10, 90, "Old result");
         next();
-        assertEquals(-1, state.items().get(1).percent());
-        third.finish(false);
-        retry.finish(false);
-        next();
+        assertEquals(-1, state.items().get(0).percent());
+        retry.finish(null);
         next();
         assertEquals(0, state.failures());
-        assertEquals(3, state.saved());
+        assertEquals(2, state.saved());
     }
 
-    @Test public void cancellingWaitingAndActiveJobsLeavesOthersAlone() throws Exception {
-        queue.add(List.of("a", "b", "c", "d"), 720);
-        Map<String, Attempt> running = twoRunning();
-        queue.cancel("c");
+    @Test public void cancellingPendingThenActiveKeepsOnlyRemainingLinks() throws Exception {
+        queue.add(List.of("a", "b", "c"), 720);
+        take(starts);
+        queue.cancel("b");
         queue.cancel("a");
         assertEquals(Phase.STOPPING, state.items().get(0).phase());
         next();
-        Attempt last = take(starts);
-        assertEquals("d", last.url);
-        running.get("b").finish(false);
-        last.finish(false);
-        next();
-        next();
-        assertEquals(2, state.saved());
+        assertEquals("c", afterPause().url);
         assertEquals(2, state.cancelled());
-        assertEquals(0, state.failures());
     }
 
-    @Test public void cancelAllAlsoDiscardsWaitingJobs() throws Exception {
-        queue.add(List.of("a", "b", "c", "d"), 720);
-        twoRunning();
+    @Test public void cancelDuringCountdownDoesNotStartAnotherTransfer() throws Exception {
+        queue.add(List.of("a", "b", "c"), 720);
+        take(starts).finish(null);
+        next();
+        take(ticks).run();
+        queue.cancel("b");
+        assertEquals(14, state.items().get(0).delay());
         queue.cancel(null);
-        next();
-        next();
-        assertEquals(4, state.cancelled());
+        take(ticks).run();
+        assertEquals(2, state.cancelled());
+        assertTrue(ticks.isEmpty());
         assertTrue(starts.isEmpty());
         assertTrue(state.items().isEmpty());
     }

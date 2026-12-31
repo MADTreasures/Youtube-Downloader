@@ -27,7 +27,7 @@ final class VideoEngine {
         this.progress = progress;
     }
 
-    // Only extraction is serialized. Downloads use independent processes and folders.
+    // Reuse local components while keeping each transfer in its own working directory.
     private static synchronized void initialize(Context context) throws Exception {
         if (initialized) return;
         File[] stale = context.getCacheDir().listFiles(file -> file.isDirectory()
@@ -63,8 +63,11 @@ final class VideoEngine {
                     .addOption("--no-playlist")
                     .addOption("--match-filters", "!is_live")
                     .addOption("--socket-timeout", 20)
-                    .addOption("--retries", 3)
-                    .addOption("--fragment-retries", 3)
+                    .addOption("--sleep-requests", "0.75")
+                    .addOption("--extractor-retries", 0)
+                    .addOption("--retries", 1)
+                    .addOption("--fragment-retries", 1)
+                    .addOption("--retry-sleep", "5")
                     .addOption("--abort-on-unavailable-fragments")
                     .addOption("--windows-filenames")
                     .addOption("--no-mtime")

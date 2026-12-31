@@ -7,25 +7,37 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
-import java.util.function.ToIntFunction;
 
 /**
  * Queue operations and state transitions run on the service's main thread.
  * Workers only do transfers and post results back to that thread.
  */
 final class DownloadQueue {
-    static final int PARALLELISM = 2;
-    enum Phase { WAITING, RUNNING, STOPPING, FAILED }
-    record Item(String url, int quality, Phase phase, int message, int percent, String title) {}
+    static final int INTERVAL_SECONDS = 15;
+    enum Phase {
+        WAITING, RUNNING, STOPPING, FAILED, PAUSED;
+
+        boolean retryable() { return this == FAILED || this == PAUSED; }
+    }
+    record Item(String url, int quality, Phase phase, int message, int percent, String title, int delay) {
+        Item(String url, int quality, Phase phase, int message, int percent, String title) {
+            this(url, quality, phase, message, percent, title, 0);
+        }
+    }
     record Snapshot(List<Item> items, int saved, int cancelled) {
         static final Snapshot EMPTY = new Snapshot(Collections.emptyList(), 0, 0);
 
         int remaining() {
             int n = 0;
-            for (Item item : items) if (item.phase != Phase.FAILED) n++;
+            for (Item item : items) if (!item.phase.retryable()) n++;
             return n;
         }
-        int failures() { return items.size() - remaining(); }
+        int paused() {
+            int n = 0;
+            for (Item item : items) if (item.phase == Phase.PAUSED) n++;
+            return n;
+        }
+        int failures() { return items.size() - remaining() - paused(); }
     }
 
     interface Progress { void update(int message, int percent, String title); }
@@ -46,20 +58,22 @@ final class DownloadQueue {
     private final Map<String, Job> jobs = new LinkedHashMap<>();
     private final Executor main;
     private final Transfer transfer;
-    private final ToIntFunction<Exception> error;
+    private final Executor afterSecond;
     private final Consumer<Snapshot> listener;
     private int saved;
     private int cancelled;
+    private int delay;
+    private boolean tickPending;
     private boolean closed;
 
-    DownloadQueue(Executor main, Transfer transfer, ToIntFunction<Exception> error,
+    DownloadQueue(Executor main, Transfer transfer, Executor afterSecond,
                   Consumer<Snapshot> listener, Snapshot previous) {
         this.main = main;
         this.transfer = transfer;
-        this.error = error;
+        this.afterSecond = afterSecond;
         this.listener = listener;
         for (Item item : previous.items) {
-            if (item.phase == Phase.FAILED) jobs.put(item.url, new Job(item));
+            if (item.phase.retryable()) jobs.put(item.url, new Job(item));
         }
     }
 
@@ -67,7 +81,7 @@ final class DownloadQueue {
         if (closed) return;
         for (String url : urls) {
             Job old = jobs.get(url);
-            if (old != null && old.item.phase != Phase.FAILED) continue;
+            if (old != null && !old.item.phase.retryable()) continue;
             jobs.remove(url);
             jobs.put(url, new Job(new Item(url, quality, Phase.WAITING, 0, -1,
                     old == null ? VideoLink.shortUrl(url) : old.item.title)));
@@ -83,7 +97,7 @@ final class DownloadQueue {
             if (url != null && !url.equals(job.item.url)) continue;
             switch (job.item.phase) {
                 case WAITING -> { cancelled++; it.remove(); }
-                case FAILED -> { if (url != null) it.remove(); }
+                case FAILED, PAUSED -> { if (url != null) it.remove(); }
                 case RUNNING -> {
                     job.update(Phase.STOPPING, 0, -1, null);
                     job.worker.interrupt();
@@ -91,7 +105,7 @@ final class DownloadQueue {
                 case STOPPING -> { }
             }
         }
-        publish();
+        schedule();
     }
 
     void close() {
@@ -101,18 +115,41 @@ final class DownloadQueue {
     }
 
     private void schedule() {
-        int busy = 0;
-        for (Job job : jobs.values()) if (job.worker != null) busy++;
+        Job next = null;
         for (Job job : jobs.values()) {
-            if (busy >= PARALLELISM) break;
-            if (job.item.phase != Phase.WAITING) continue;
-            busy++;
-            job.update(Phase.RUNNING, 0, -1, null);
-            Item request = job.item;
-            job.worker = new Thread(() -> run(job, request), "Video download");
-            job.worker.start();
+            if (job.worker != null) {
+                publish();
+                return;
+            }
+            if (next == null && job.item.phase == Phase.WAITING) next = job;
+        }
+        if (next != null) {
+            if (delay == 0) {
+                start(next);
+            } else {
+                Item item = next.item;
+                next.item = new Item(item.url, item.quality, Phase.WAITING, 0, -1, item.title, delay);
+                if (!tickPending) {
+                    tickPending = true;
+                    afterSecond.execute(this::tick);
+                }
+            }
         }
         publish();
+    }
+
+    private void tick() {
+        if (closed) return;
+        tickPending = false;
+        delay--;
+        schedule();
+    }
+
+    private void start(Job job) {
+        job.update(Phase.RUNNING, 0, -1, null);
+        Item request = job.item;
+        job.worker = new Thread(() -> run(job, request), "Video download");
+        job.worker.start();
     }
 
     private void run(Job job, Item request) {
@@ -141,8 +178,15 @@ final class DownloadQueue {
             cancelled++;
             jobs.remove(job.item.url);
         } else {
-            job.update(Phase.FAILED, error.applyAsInt(failure), -1, null);
+            DownloadFailure result = DownloadFailure.classify(failure);
+            job.update(Phase.FAILED, result.message(), -1, null);
+            if (result.pauseWaiting()) {
+                for (Job pending : jobs.values()) {
+                    if (pending.item.phase == Phase.WAITING) pending.update(Phase.PAUSED, 0, -1, null);
+                }
+            }
         }
+        delay = INTERVAL_SECONDS;
         schedule();
     }
 

@@ -17,11 +17,9 @@ import android.os.Looper;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 
 import de.madtreasures.cliphafen.DownloadQueue.Item;
 import de.madtreasures.cliphafen.DownloadQueue.Phase;
@@ -62,7 +60,7 @@ public final class DownloadService extends Service {
                 getString(R.string.downloads), NotificationManager.IMPORTANCE_LOW));
         queue = new DownloadQueue(main::post,
                 (url, quality, progress) -> new VideoEngine(this, progress).download(url, quality),
-                DownloadService::errorMessage, this::onState, STATUS.getValue());
+                action -> main.postDelayed(action, 1000), this::onState, STATUS.getValue());
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
@@ -97,9 +95,10 @@ public final class DownloadService extends Service {
             foreground = false;
             lastNotification = null;
             stopForeground(STOP_FOREGROUND_REMOVE);
-            if (mayNotify() && done != 0) {
+            if (mayNotify() && (done != 0 || snapshot.paused() > 0)) {
                 String text = getString(R.string.notification_done, snapshot.saved());
                 if (snapshot.failures() > 0) text += getString(R.string.notification_errors, snapshot.failures());
+                if (snapshot.paused() > 0) text += getString(R.string.notification_paused, snapshot.paused());
                 notifications.notify(FINISHED, notification(text, false, 0, 0));
             }
         }
@@ -129,24 +128,12 @@ public final class DownloadService extends Service {
         return builder.build();
     }
 
-    private static int errorMessage(Exception e) {
-        String text = String.valueOf(e.getMessage()).toLowerCase(Locale.ROOT);
-        if (text.contains("no space") || text.contains("enospc")) return R.string.storage_full;
-        if (text.contains("requested format") || text.contains("no complete mp4")) return R.string.no_format;
-        if (text.contains("private video") || text.contains("sign in") || text.contains("403")
-                || text.contains("unavailable") || text.contains("members-only")) return R.string.restricted;
-        if (text.contains("timed out") || text.contains("network") || text.contains("resolve")
-                || text.contains("connection") || text.contains("getaddrinfo")) return R.string.network_error;
-        if (e instanceof IOException) return R.string.storage_error;
-        return R.string.download_error;
-    }
-
     @Override public void onTimeout(int startId, int fgsType) {
         queue.close();
         Snapshot current = STATUS.getValue();
         List<Item> failures = new ArrayList<>();
         for (Item item : current.items()) {
-            failures.add(item.phase() == Phase.FAILED ? item : new Item(item.url(), item.quality(),
+            failures.add(item.phase().retryable() ? item : new Item(item.url(), item.quality(),
                     Phase.FAILED, R.string.timeout, -1, item.title()));
         }
         onState(new Snapshot(failures, current.saved(), current.cancelled()));

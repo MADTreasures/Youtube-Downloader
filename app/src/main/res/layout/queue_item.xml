@@ -48,6 +48,13 @@
             android:indeterminateTint="@color/blue"
             android:progressBackgroundTint="@color/edge"
             android:progressTint="@color/blue" />
+        <Button
+            android:id="@+id/check_browser"
+            style="@style/TextAction"
+            android:layout_marginStart="-8dp"
+            android:layout_marginBottom="-10dp"
+            android:text="@string/check_browser"
+            android:visibility="gone" />
     </LinearLayout>
     <ImageButton
         android:id="@+id/retry"

@@ -2,21 +2,29 @@
 
 Mit dieser Android-App kannst du mehrere öffentliche YouTube-Videos und Shorts als MP4 mit Ton herunterladen. Sie läuft ab Android 10 und verarbeitet Links direkt auf deinem Gerät.
 
-<img src="docs/start.png" alt="Dunkelblauer Startbildschirm mit Linkfeld und Auflösung" width="300"> <img src="docs/warteschlange.png" alt="Beispiel mit zwei laufenden Downloads und einem wartenden Video" width="300">
+<img src="docs/start.png" alt="Dunkelblauer Startbildschirm mit Linkfeld und Auflösung" width="300"> <img src="docs/warteschlange.png" alt="Ein laufender Download und zwei wartende Videos" width="300">
 
 ## Mehrere Videos speichern
 
 1. Kopiere mehrere Links, am besten einen pro Zeile, und tippe auf **Einfügen**. Du kannst Videos auch nacheinander über **YouTube → Teilen → YouTube Downloader** hinzufügen. Die App zählt jeden erkannten Videolink einmal.
 2. Wähle für die Auswahl die maximale Bildhöhe von **360p**, **720p** oder **1080p**. Voreingestellt sind 720p.
-3. Tippe auf **Herunterladen**. Zwei Videos laden parallel. Sobald ein Platz frei ist, startet das nächste Video. Währenddessen kannst du weitere Links hinzufügen.
+3. Tippe auf **Herunterladen**. Das erste Video startet sofort. Die App verarbeitet die Liste nacheinander. Zwischen zwei Videos liegen 15 Sekunden Pause. Die verbleibende Zeit steht beim nächsten Link. Währenddessen kannst du weitere Links hinzufügen.
 4. In der Warteschlange kannst du einzelne Downloads abbrechen, fehlgeschlagene Videos erneut starten oder mit **Alle abbrechen** die gesamte Warteschlange stoppen. Für getrennte Bild- und Tonspuren erscheint der Fortschritt nacheinander.
 5. Die letzten zwölf gespeicherten Videos kannst du direkt in der App öffnen. Unter **Downloads/YouTube Downloader** findest du alle neuen MP4-Dateien.
 
 Enthält ein Videolink eine Playlist, wird nur das ausgewählte Video geladen. Ganze Playlists, aktive Livestreams sowie private, anmeldepflichtige und kopiergeschützte Inhalte werden nicht unterstützt. Lade nur eigene oder ausdrücklich zum Download freigegebene Videos herunter und beachte die YouTube-Nutzungsbedingungen.
 
-## Update von ClipHafen 1.0
+## Wenn Google eine Bestätigung verlangt
 
-Version 1.1 behält die bisherige Android-Paketkennung. Wenn du die mit demselben Schlüssel signierte APK installierst, kannst du die bestehende App aktualisieren. Vorhandene Dateien im Ordner **Downloads/ClipHafen** bleiben an ihrem bisherigen Ort und werden in der Liste der letzten Videos berücksichtigt.
+Bei einer erkannten Roboterprüfung hält die App die übrigen Links an. Wenn die App im Vordergrund ist, öffnet sie den betroffenen Videolink einmal im Browser. Mit **Im Browser prüfen** kannst du die Seite auch selbst aufrufen. Ob Google eine Prüfung anzeigt, entscheidet der Dienst. Die Browsersitzung bleibt vom Downloader getrennt. Die App liest weder Anmeldedaten noch Cookies aus.
+
+Auch bei zu vielen Anfragen (HTTP 429), einem erkannten Anfragelimit oder verweigertem Zugriff (HTTP 403) bleiben die weiteren Links pausiert. Warte, bevor du einen einzelnen erlaubten Download mit dem Pfeil erneut startest. Die Wartezeit zwischen Videos verhindert weitere Prüfungen nicht zuverlässig. Ein einzelnes privates oder nicht verfügbares Video hält die Liste dagegen nicht auf.
+
+<img src="docs/roboterpruefung.png" alt="Beispiel für eine Roboterprüfung mit Browser-Schaltfläche und pausiertem Folgevideo" width="300">
+
+## Installation von Version 1.2
+
+Version 1.2 hat eine eigene Paketkennung (`de.madtreasures.youtubedownloader`) und einen neuen Signaturschlüssel. Dadurch lässt sie sich neben der früheren App installieren. Auf dem Startbildschirm heißt sie **YouTube Downloader 1.2**. Ältere Dateien bleiben im Download-Ordner. Android zeigt sie der neuen App unter Umständen nur über **Ordner öffnen** an.
 
 ## Speicher und Netzwerk
 
@@ -44,7 +52,7 @@ Für eigene Veröffentlichungen in Android Studio **Build → Generate Signed Bu
 ./gradlew connectedDebugAndroidTest
 ```
 
-Die erste Zeile prüft die Linkerkennung, die Bedienung, parallele Downloads mit simulierten Transfers, das Abbrechen, Wiederholungen und das Speichern mit einem simulierten Medienanbieter. Der zweite Befehl erfordert ein verbundenes Android-Gerät oder einen Emulator. Er lädt ein lokal bereitgestelltes DASH-Testvideo aus getrennten Spuren, prüft die fertige MP4 mit Androids MediaExtractor und entfernt die Testdatei. Das kurze Testmuster stammt aus FFmpegs `testsrc2` und `anullsrc`. Dieser Test braucht keinen Zugriff auf YouTube.
+Die erste Zeile prüft die Linkerkennung, die Bedienung, eine simulierte Warteschlange mit Countdown, Fehlermeldungen, die Browserübergabe, das Abbrechen, Wiederholungen und das Speichern mit einem simulierten Medienanbieter. Der zweite Befehl erfordert ein verbundenes Android-Gerät oder einen Emulator. Er lädt ein lokal bereitgestelltes DASH-Testvideo aus getrennten Spuren, prüft die fertige MP4 mit Androids MediaExtractor und entfernt die Testdatei. Das kurze Testmuster stammt aus FFmpegs `testsrc2` und `anullsrc`. Dieser Test braucht keinen Zugriff auf YouTube.
 
 ## Abhängigkeiten und Lizenz
 

@@ -108,15 +108,54 @@ public class MainActivityTest {
             field.setText("");
             screen.render(new Snapshot(List.of(
                     new Item(VIDEO, 720, Phase.RUNNING, R.string.downloading, 68, "Wanderung in den Alpen"),
-                    new Item("two", 720, Phase.RUNNING, R.string.downloading, 23, "Kamera richtig einstellen"),
+                    new Item("two", 720, Phase.WAITING, 0, -1, "youtu.be/00000000002"),
                     new Item("three", 720, Phase.WAITING, 0, -1, "youtu.be/00000000003")), 0, 0));
             render(screen, "queue", 780, 1840);
             LinearLayout rows = screen.findViewById(R.id.queue);
             assertEquals(3, rows.getChildCount());
-            ProgressBar bar = rows.getChildAt(1).findViewById(R.id.progress);
-            assertEquals(23, bar.getProgress());
+            ProgressBar bar = rows.getChildAt(0).findViewById(R.id.progress);
+            assertEquals(68, bar.getProgress());
             rows.getChildAt(1).findViewById(R.id.cancel).performClick();
             assertEquals("two", shadowOf(screen.getApplication()).getNextStartedService().getStringExtra("url"));
+        }
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void verificationOpensOnlyOnceAndPausedVideoNeedsManualRetry() throws Exception {
+        try (var controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity screen = controller.get();
+            screen.render(new Snapshot(List.of(
+                    new Item(VIDEO, 360, Phase.RUNNING, R.string.checking, -1, "youtu.be/abc_DEf-123")), 0, 0));
+            Snapshot error = new Snapshot(List.of(
+                    new Item(VIDEO, 360, Phase.FAILED, R.string.verification_required, -1, "youtu.be/abc_DEf-123"),
+                    new Item("two", 360, Phase.PAUSED, 0, -1, "youtu.be/00000000002")), 0, 0);
+            screen.render(error);
+            Intent browser = shadowOf(screen).getNextStartedActivity();
+            assertEquals(Intent.ACTION_VIEW, browser.getAction());
+            assertEquals(VIDEO, browser.getDataString());
+            screen.render(error);
+            assertNull(shadowOf(screen).getNextStartedActivity());
+            assertNull(shadowOf(screen.getApplication()).getNextStartedService());
+            render(screen, "verification", 780, 1840);
+            LinearLayout rows = screen.findViewById(R.id.queue);
+            rows.getChildAt(0).findViewById(R.id.check_browser).performClick();
+            assertEquals(VIDEO, shadowOf(screen).getNextStartedActivity().getDataString());
+            rows.getChildAt(1).findViewById(R.id.retry).performClick();
+            Intent retry = shadowOf(screen.getApplication()).getNextStartedService();
+            assertEquals(List.of("two"), retry.getStringArrayListExtra("urls"));
+        }
+    }
+
+    @Test public void countdownAndForbiddenErrorDoNotTriggerBrowser() {
+        try (var controller = Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity screen = controller.get();
+            screen.render(new Snapshot(List.of(new Item(VIDEO, 360, Phase.WAITING, 0, -1, "Test", 15)), 1, 0));
+            TextView label = screen.findViewById(R.id.status);
+            assertEquals("360p · Start in 15 s", label.getText().toString());
+            screen.render(new Snapshot(List.of(new Item(VIDEO, 360, Phase.RUNNING, R.string.checking, -1, "Test")), 1, 0));
+            screen.render(new Snapshot(List.of(new Item(VIDEO, 360, Phase.FAILED, R.string.forbidden, -1, "Test")), 1, 0));
+            assertNull(shadowOf(screen).getNextStartedActivity());
+            assertEquals(View.VISIBLE, screen.findViewById(R.id.check_browser).getVisibility());
         }
     }
 
