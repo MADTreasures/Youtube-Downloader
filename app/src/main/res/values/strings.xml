@@ -1,9 +1,9 @@
 <resources>
     <string name="app_name">YouTube Downloader</string>
-    <string name="launcher_name">YouTube Downloader 1.2</string>
-    <string name="check_browser">Im Browser prüfen</string>
+    <string name="launcher_name">YouTube Downloader 1.3</string>
+    <string name="check_browser">In der App prüfen</string>
     <string name="info">Über die App</string>
-    <string name="info_body">Füge mehrere YouTube-Links ein oder teile Videos nacheinander mit dieser App. Jeder Link zählt nur einmal. Erst ein Tipp auf „Herunterladen“ startet die Auswahl.\n\nVideos laden nacheinander mit 15 Sekunden Pause. Bei einer Roboterprüfung, zu vielen Anfragen oder verweigertem Zugriff hält die Liste an. Die Pfeile starten die Videos später einzeln. Eine Bestätigung im Browser gilt nur für die Browsersitzung. Bei getrennten Bild- und Tonspuren zeigt die App den Fortschritt pro Spur an. Die gewählte Auflösung ist die maximale Bildhöhe.\n\nNeue Videos findest du unter Downloads/YouTube Downloader. Die App verarbeitet die Links direkt auf deinem Gerät mit yt-dlp und FFmpeg.\n\nLade nur eigene oder ausdrücklich freigegebene Videos herunter. Beachte die YouTube-Nutzungsbedingungen. Playlists, private Videos und laufende Livestreams werden nicht unterstützt.</string>
+    <string name="info_body">Füge mehrere YouTube-Links ein oder teile Videos nacheinander mit dieser App. Jeder Link zählt nur einmal. Erst ein Tipp auf „Herunterladen“ startet die Auswahl.\n\nVideos laden nacheinander mit 15 Sekunden Pause. Bei einer Roboterprüfung, zu vielen Anfragen oder verweigertem Zugriff hält die Liste an. Die Pfeile starten die Videos später einzeln. Im Prüffenster kannst du einen einzelnen Download mit Gast-Cookies erneut versuchen. Die App übernimmt keine Anmeldung. „Kleinste“ wählt die niedrigste verfügbare Auflösung mit MP4 und Ton. Bei getrennten Bild- und Tonspuren zeigt die App den Fortschritt pro Spur an. Die gewählte Auflösung ist die maximale Bildhöhe.\n\nNeue Videos findest du unter Downloads/YouTube Downloader. Die App verarbeitet die Links direkt auf deinem Gerät mit yt-dlp und FFmpeg.\n\nLade nur eigene oder ausdrücklich freigegebene Videos herunter. Beachte die YouTube-Nutzungsbedingungen. Playlists, private Videos und laufende Livestreams werden nicht unterstützt.</string>
     <string name="source">Quellcode</string>
     <string name="links">Videolinks</string>
     <string name="link_hint">YouTube-Links hier einfügen</string>
@@ -61,7 +61,7 @@
     <string name="no_format">Kein passendes MP4-Format verfügbar.</string>
     <string name="storage_full">Zu wenig Speicherplatz.</string>
     <string name="storage_error">Speicher nicht verfügbar.</string>
-    <string name="verification_required">Roboterprüfung erforderlich. Die Bestätigung im Browser gilt nur dort.</string>
+    <string name="verification_required">YouTube verlangt eine Prüfung oder Anmeldung. Die Wiedergabe allein gibt keinen Download frei.</string>
     <string name="too_many_requests">Zu viele Anfragen (HTTP 429). Bitte eine längere Pause einlegen.</string>
     <string name="rate_limited">YouTube begrenzt die Anfragen vorübergehend. Bitte später erneut versuchen.</string>
     <string name="forbidden">Zugriff verweigert (HTTP 403). Bitte später erneut versuchen.</string>
@@ -76,4 +76,15 @@
     <string name="service_error">Der Download konnte nicht starten. Öffne die App erneut.</string>
     <string name="timeout">Android hat den Download nach Ablauf der Zeit beendet.</string>
     <string name="open_error">Keine passende App gefunden oder Datei nicht mehr verfügbar.</string>
+    <string name="smallest">Kleinste</string>
+    <string name="small_status">Kleinste · %1$s</string>
+    <string name="drive">Drive</string>
+    <string name="drive_hint">In Google Drive den Ordner „YouTube-Videos“ auswählen.</string>
+    <string name="guest_title">YouTube · Gast</string>
+    <string name="guest_note">Falls eine Prüfung erscheint, bestätige sie hier. „MP4 laden“ nutzt nur Gast-Cookies für diesen Versuch. Keine Anmeldung.</string>
+    <string name="guest_start">MP4 laden</string>
+    <string name="guest_cancel">Schließen</string>
+    <string name="guest_blocked">Bitte bleib auf der Videoseite. Anmeldungen werden hier nicht unterstützt.</string>
+    <string name="guest_missing">Keine Gastsitzung verfügbar. Warte, bis YouTube geladen ist.</string>
+    <string name="guest_rejected">YouTube lehnt den Download auch als Gast ab. Die Liste bleibt pausiert.</string>
 </resources>

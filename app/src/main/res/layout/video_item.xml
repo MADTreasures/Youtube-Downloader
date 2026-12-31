@@ -37,4 +37,8 @@
             android:textColor="@color/subtle"
             android:textSize="13sp" />
     </LinearLayout>
+    <Button
+        android:id="@+id/to_drive"
+        style="@style/TextAction"
+        android:text="@string/drive" />
 </LinearLayout>

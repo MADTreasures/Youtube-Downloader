@@ -29,8 +29,6 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.ComponentActivity;
-import androidx.browser.customtabs.CustomTabsClient;
-import androidx.browser.customtabs.CustomTabsIntent;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
@@ -203,7 +201,7 @@ public final class MainActivity extends ComponentActivity {
             return;
         }
         int choice = qualities.getCheckedRadioButtonId();
-        int resolution = choice == R.id.low ? 360 : choice == R.id.high ? 1080 : 720;
+        int resolution = choice == R.id.smallest ? 0 : choice == R.id.low ? 360 : choice == R.id.high ? 1080 : 720;
         if (!enqueue(pending, resolution)) return;
         link.clearFocus();
         getSystemService(InputMethodManager.class).hideSoftInputFromWindow(link.getWindowToken(), 0);
@@ -245,12 +243,12 @@ public final class MainActivity extends ComponentActivity {
         // Returning from the browser, rotating or restoring an old failure must not open it again.
         String previous = runningUrl;
         runningUrl = null;
-        String verification = null;
+        Item verification = null;
         int index = 0;
         for (Item item : snapshot.items()) {
             if (item.phase() == Phase.RUNNING) runningUrl = item.url();
             if (item.phase() == Phase.FAILED && item.message() == R.string.verification_required
-                    && item.url().equals(previous)) verification = item.url();
+                    && item.url().equals(previous)) verification = item;
             View row = queue.getChildAt(index++);
             if (row == null) {
                 row = getLayoutInflater().inflate(R.layout.queue_item, queue, false);
@@ -266,13 +264,23 @@ public final class MainActivity extends ComponentActivity {
         }
     }
 
-    private void checkInBrowser(String url) {
-        // Only the canonical video URL is passed to the browser. It owns the entire session.
-        if (!VideoLink.parse(url).equals(Collections.singletonList(url))) return;
-        Intent intent = new CustomTabsIntent.Builder().setShowTitle(true).build().intent;
-        String browser = CustomTabsClient.getPackageName(this, Collections.emptyList());
-        if (browser != null) intent.setPackage(browser);
-        open(intent.setData(Uri.parse(url)));
+    private void checkInBrowser(Item item) {
+        if (!VideoLink.parse(item.url()).equals(Collections.singletonList(item.url()))) return;
+        open(new Intent(this, GuestActivity.class).setData(Uri.parse(item.url()))
+                .putExtra("quality", item.quality()));
+    }
+
+    private void sendToDrive(Uri uri) {
+        Intent share = new Intent(Intent.ACTION_SEND).setType("video/mp4")
+                .putExtra(Intent.EXTRA_STREAM, uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        share.setClipData(ClipData.newRawUri("MP4", uri));
+        Toast.makeText(this, R.string.drive_hint, Toast.LENGTH_LONG).show();
+        try {
+            startActivity(share.setPackage("com.google.android.apps.docs"));
+        } catch (ActivityNotFoundException | SecurityException e) {
+            open(Intent.createChooser(share.setPackage(null), getString(R.string.drive)));
+        }
     }
 
     private void bindItem(View row, Item item) {
@@ -292,7 +300,8 @@ public final class MainActivity extends ComponentActivity {
             case FAILED, RUNNING -> getString(item.message() == 0 ? R.string.preparing : item.message());
         };
         title.setText(item.title());
-        status.setText(getString(R.string.transfer_status, item.quality(), label));
+        status.setText(item.quality() == 0 ? getString(R.string.small_status, label)
+                : getString(R.string.transfer_status, item.quality(), label));
         status.setTextColor(getColor(failed ? R.color.error : R.color.subtle));
         percent.setVisibility(item.percent() < 0 ? View.GONE : View.VISIBLE);
         if (item.percent() >= 0) percent.setText(getString(R.string.transfer_percent, item.percent()));
@@ -307,7 +316,7 @@ public final class MainActivity extends ComponentActivity {
         retry.setOnClickListener(v -> enqueue(Collections.singletonList(item.url()), item.quality()));
         View browser = row.findViewById(R.id.check_browser);
         browser.setVisibility(failed ? View.VISIBLE : View.GONE);
-        browser.setOnClickListener(v -> checkInBrowser(item.url()));
+        browser.setOnClickListener(v -> checkInBrowser(item));
     }
 
     @Override protected void onStart() {
@@ -336,6 +345,7 @@ public final class MainActivity extends ComponentActivity {
             title.setText(video.name().replaceFirst(" \\[[a-zA-Z0-9_-]{11}\\]( \\(\\d+\\))?\\.mp4$", "$1"));
             TextView size = row.findViewById(R.id.size);
             size.setText(Formatter.formatFileSize(this, video.bytes()));
+            row.findViewById(R.id.to_drive).setOnClickListener(v -> sendToDrive(video.uri()));
             row.setOnClickListener(v -> open(new Intent(Intent.ACTION_VIEW)
                     .setDataAndType(video.uri(), "video/mp4").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)));
             recent.addView(row);

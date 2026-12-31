@@ -149,14 +149,20 @@
             android:layout_marginTop="14dp"
             android:orientation="horizontal">
             <RadioButton
+                android:id="@+id/smallest"
+                style="@style/Chip"
+                android:textSize="13sp"
+                android:layout_marginEnd="7dp"
+                android:checked="true"
+                android:text="@string/smallest" />
+            <RadioButton
                 android:id="@+id/low"
                 style="@style/Chip"
                 android:text="@string/quality_low" />
             <RadioButton
                 android:id="@+id/medium"
                 style="@style/Chip"
-                android:layout_marginHorizontal="10dp"
-                android:checked="true"
+                android:layout_marginHorizontal="7dp"
                 android:text="@string/quality_med" />
             <RadioButton
                 android:id="@+id/high"

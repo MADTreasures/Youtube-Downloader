@@ -43,6 +43,7 @@ final class VideoEngine {
     }
 
     static String format(int resolution) {
+        if (resolution == 0) return "wv[ext=mp4]+wa[ext=m4a]/w[ext=mp4]";
         if (resolution != 360 && resolution != 720 && resolution != 1080) {
             throw new IllegalArgumentException("Unsupported resolution");
         }
@@ -56,6 +57,7 @@ final class VideoEngine {
         initialize(context);
         if (Thread.interrupted()) throw new InterruptedException();
         File working = Files.createTempDirectory(context.getCacheDir().toPath(), "video-transfer-").toFile();
+        boolean guest = false;
         try {
             progress.update(R.string.checking, -1, null);
             YoutubeDLRequest request = new YoutubeDLRequest(url)
@@ -78,6 +80,7 @@ final class VideoEngine {
                     .addOption("--progress-delta", "0.5")
                     .addOption("--progress-template", "download:video:%(progress._percent_str)s|%(info.vcodec)s|%(info.title).160s");
 
+            guest = GuestSession.applyOnce(url, working, request);
             YoutubeDL.getInstance().execute(request, working.getName(), (percent, eta, line) -> {
                 Matcher match = PERCENT.matcher(line);
                 if (match.find()) {
@@ -98,6 +101,11 @@ final class VideoEngine {
             }
             progress.update(R.string.publishing, -1, null);
             return VideoStore.publish(context.getContentResolver(), files[0]);
+        } catch (Exception failure) {
+            if (guest && DownloadFailure.classify(failure).message() == R.string.verification_required) {
+                throw new DownloadFailure.GuestRejected();
+            }
+            throw failure;
         } finally {
             clear(working);
         }

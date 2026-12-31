@@ -99,7 +99,7 @@ public class MainActivityTest {
         try (var controller = Robolectric.buildActivity(MainActivity.class).setup()) {
             MainActivity screen = controller.get();
             RadioGroup quality = screen.findViewById(R.id.qualities);
-            assertEquals(R.id.medium, quality.getCheckedRadioButtonId());
+            assertEquals(R.id.smallest, quality.getCheckedRadioButtonId());
             render(screen, "home", 780, 1640);
             assertTrue(screen.findViewById(R.id.link).getWidth() > 240);
             EditText field = screen.findViewById(R.id.link);
@@ -131,7 +131,8 @@ public class MainActivityTest {
                     new Item("two", 360, Phase.PAUSED, 0, -1, "youtu.be/00000000002")), 0, 0);
             screen.render(error);
             Intent browser = shadowOf(screen).getNextStartedActivity();
-            assertEquals(Intent.ACTION_VIEW, browser.getAction());
+            assertEquals(GuestActivity.class.getName(), browser.getComponent().getClassName());
+            assertEquals(360, browser.getIntExtra("quality", -1));
             assertEquals(VIDEO, browser.getDataString());
             screen.render(error);
             assertNull(shadowOf(screen).getNextStartedActivity());

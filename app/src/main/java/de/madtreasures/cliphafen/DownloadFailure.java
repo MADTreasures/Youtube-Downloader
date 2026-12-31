@@ -13,7 +13,10 @@ record DownloadFailure(int message, boolean pauseWaiting) {
         return new DownloadFailure(message, false);
     }
 
+    static final class GuestRejected extends Exception {}
+
     static DownloadFailure classify(Exception error) {
+        if (error instanceof GuestRejected) return new DownloadFailure(R.string.guest_rejected, true);
         // The library includes earlier warnings and retries in the same exception as the failure.
         String output = ANSI.matcher(String.valueOf(error.getMessage())).replaceAll("")
                 .toLowerCase(Locale.ROOT);

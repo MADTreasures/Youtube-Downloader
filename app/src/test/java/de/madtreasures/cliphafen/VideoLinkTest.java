@@ -53,6 +53,7 @@ public final class VideoLinkTest {
                 assertTrue(choice.startsWith("b[") || choice.contains("+ba[ext=m4a]"));
             }
         }
-        assertThrows(IllegalArgumentException.class, () -> VideoEngine.format(0));
+        assertTrue(VideoEngine.format(0).startsWith("wv[ext=mp4]+wa[ext=m4a]"));
+        assertThrows(IllegalArgumentException.class, () -> VideoEngine.format(-1));
     }
 }

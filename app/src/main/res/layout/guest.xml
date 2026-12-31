@@ -1,0 +1,17 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/guest_root" android:layout_width="match_parent"
+    android:layout_height="match_parent" android:orientation="vertical">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center_vertical" android:paddingHorizontal="16dp">
+        <TextView android:id="@+id/guest_host" style="@style/Heading"
+            android:layout_width="0dp" android:layout_weight="1" android:text="@string/guest_title"/>
+        <Button android:id="@+id/guest_cancel" style="@style/TextAction" android:text="@string/guest_cancel"/>
+    </LinearLayout>
+    <WebView android:id="@+id/guest_page" android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="1" android:importantForAutofill="noExcludeDescendants"/>
+    <TextView style="@style/Caption" android:text="@string/guest_note" android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="12dp" android:layout_width="match_parent"/>
+    <Button android:id="@+id/guest_start" style="@style/TextAction" android:text="@string/guest_start"
+        android:layout_width="match_parent" android:background="@drawable/action" android:textColor="#FFFFFF"
+        android:layout_marginHorizontal="16dp" android:layout_marginVertical="12dp" android:enabled="false"/>
+</LinearLayout>
